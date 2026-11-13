@@ -77,6 +77,7 @@ final class get_image_status extends external_api {
             'failed' => (bool) $status['failed'],
             'image' => $status['image'],
             'error' => $status['error'],
+            'imagecredithtml' => (string) ($status['imagecredithtml'] ?? ''),
         ];
     }
 
@@ -92,6 +93,12 @@ final class get_image_status extends external_api {
             'failed' => new external_value(PARAM_BOOL, 'Whether image job failed'),
             'image' => new external_value(PARAM_RAW, 'Current image URL', VALUE_OPTIONAL, null, NULL_ALLOWED),
             'error' => new external_value(PARAM_TEXT, 'Error message', VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'imagecredithtml' => new external_value(
+                PARAM_RAW,
+                'Credit caption of a searched image, escaped HTML composed by local_dixeo',
+                VALUE_OPTIONAL,
+                ''
+            ),
         ]);
     }
 }

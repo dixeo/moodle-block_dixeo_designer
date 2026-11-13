@@ -30,6 +30,7 @@ use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
 use block_dixeo_designer\local\dixeo_capability;
+use block_dixeo_designer\local\generated_image;
 use local_dixeo\service\image\failure_message;
 use local_dixeo\service\image\policy;
 
@@ -127,6 +128,7 @@ final class get_structure extends external_api {
                 'job_id' => $params['job_id'],
                 'image_status' => $imagestatus,
                 'image_error' => null,
+                'imagecredithtml' => '',
             ], $flags);
         }
 
@@ -142,7 +144,23 @@ final class get_structure extends external_api {
             'image_error' => self::image_error_for_client(
                 isset($structure->imageerror) ? (string) $structure->imageerror : null
             ),
+            'imagecredithtml' => self::image_credit_for_client($structure),
         ], self::course_image_policy_flags($params['job_id']));
+    }
+
+    /**
+     * Credit caption of the structure's image.
+     *
+     * @param \stdClass $structure Structure row.
+     * @return string Escaped HTML composed by local_dixeo, or an empty string.
+     */
+    private static function image_credit_for_client(\stdClass $structure): string {
+        $decoded = json_decode((string) $structure->structure, true);
+        $image = is_array($decoded) ? ($decoded['course_structure']['image'] ?? $decoded['image'] ?? '') : '';
+        $submission = (new \block_dixeo_designer\service\submission\service())->get_submission((string) $structure->jobid);
+        return is_string($image) && $submission
+            ? generated_image::credit_html($image, (int) $structure->userid, (int) $submission->courseid)
+            : '';
     }
 
     /**
@@ -176,6 +194,12 @@ final class get_structure extends external_api {
             'job_id' => new external_value(PARAM_TEXT, 'Job ID'),
             'image_status' => new external_value(PARAM_TEXT, 'Image generation status', VALUE_OPTIONAL, ''),
             'image_error' => new external_value(PARAM_TEXT, 'Image generation error', VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'imagecredithtml' => new external_value(
+                PARAM_RAW,
+                'Credit caption of a searched image, escaped HTML composed by local_dixeo',
+                VALUE_OPTIONAL,
+                ''
+            ),
             'image_can_generate' => new external_value(
                 PARAM_BOOL,
                 'Whether course image generation is allowed',

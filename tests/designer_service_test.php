@@ -185,7 +185,7 @@ final class designer_service_test extends advanced_testcase {
 
         $mockimages = $this->createMock(image_generation_service::class);
         $mockimages->expects($this->once())
-            ->method('submit_course_image_job')
+            ->method('submit_course_image_fulfilment')
             ->willReturn(new operation_result(false, 'image-new', null, null, 'pending'));
 
         $service = new designer_service(

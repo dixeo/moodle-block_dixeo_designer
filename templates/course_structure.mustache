@@ -23,6 +23,7 @@
     * title - Course title
     * summary - Course summary (optional)
     * image - Course image (optional)
+    * imagecredithtml - Credit caption of a searched course image: escaped HTML composed by local_dixeo, rendered as is (optional)
     * jobid - Job ID
     * sections - Array of sections
     * strings - From AMD (expand_all, module_summary_label, placeholders for empty editables, etc.)
@@ -89,7 +90,7 @@
 }}
 <div class="course-overview">
     {{#designer_show_course_image_area}}
-    <div class="course-image dixeo-imageeditor-wrap" data-designer-course-image-root>
+    <div class="course-image dixeo-imageeditor-wrap{{#imagecredithtml}} has-credit{{/imagecredithtml}}" data-designer-course-image-root>
         {{#designer_image_src}}
         <img src="{{designer_image_src}}" class="{{designer_image_class}}" alt="{{#title}}{{title}}{{/title}}{{^title}}{{#str}} designer_placeholder_course_title, block_dixeo_designer {{/str}}{{/title}}" loading="lazy" width="280" height="157" decoding="async" data-designer-course-image>
         {{/designer_image_src}}
@@ -118,6 +119,10 @@
         </button>
         {{/designer_image_allow_retry}}
     </div>
+    {{! Outside the image wrapper, whose status pill sits on its bottom edge. }}
+    {{#imagecredithtml}}
+    <div class="designer-course-image-credit" data-designer-course-image-credit>{{{imagecredithtml}}}</div>
+    {{/imagecredithtml}}
     {{/designer_show_course_image_area}}
     <h2 class="course-title editable" data-path="title" data-placeholder="{{strings.placeholder_course_title}}">{{title}}</h2>
     <div class="edit-controls"></div>

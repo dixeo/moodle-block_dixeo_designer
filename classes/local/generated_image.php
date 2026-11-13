@@ -16,7 +16,9 @@
 
 namespace block_dixeo_designer\local;
 
+use local_dixeo\service\image\credit\caption;
 use local_dixeo\service\image\pluginfile_helper;
+use local_dixeo\service\image_credit_service;
 
 /**
  * Ownership rules for the course image URL stored in a designer structure.
@@ -51,5 +53,25 @@ final class generated_image {
             self::FILEAREA,
             $ownerid
         );
+    }
+
+    /**
+     * Credit caption of the owner's generated image, as composed by local_dixeo.
+     *
+     * The links open in a new tab, so the designer keeps its unsaved work.
+     *
+     * @param string $url Image URL stored in the structure.
+     * @param int $ownerid Structure owner user id.
+     * @param int $courseid Course the credits page link points to.
+     * @return string Escaped HTML, empty when the image has no credit or is not the owner's.
+     */
+    public static function credit_html(string $url, int $ownerid, int $courseid): string {
+        $file = $courseid > SITEID ? self::get_owned_file($url, $ownerid) : null;
+        if (!$file) {
+            return '';
+        }
+        $hash = $file->get_contenthash();
+        $attribution = image_credit_service::for_hashes([$hash])[$hash] ?? null;
+        return $attribution ? caption::render($attribution, $courseid, true) : '';
     }
 }

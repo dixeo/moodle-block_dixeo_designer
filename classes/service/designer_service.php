@@ -27,10 +27,15 @@ use block_dixeo_designer\service\cache\prepare_progress_cache;
 use block_dixeo_designer\service\remote\dixeo_remote_adapter;
 use local_dixeo\external\response_factory;
 use local_dixeo\repository\image\job_repository;
+use local_dixeo\service\image\apply\registry as apply_registry;
 use local_dixeo\service\image\failure_message;
 use local_dixeo\service\image\job_orchestrator;
 use local_dixeo\service\image\policy;
+use local_dixeo\service\image_credit_service;
 use local_dixeo\service\image_generation_service;
+use local_dixeo\service\image\search\attribution;
+use local_dixeo\service\image\search\credit_policy;
+use local_dixeo\service\image\search\search_result;
 use local_dixeo\service\image\poll\manager as poll_manager;
 use local_dixeo\service\image\structure\structure_target;
 use local_dixeo\service\image\structure\writer;
@@ -881,10 +886,8 @@ class designer_service {
             ? $this->resolve_image_payload_from_structure_result($decoded)
             : [null, null];
 
-        $operation = $this->get_image_service()->submit_course_image_job(
+        $operation = $this->get_image_service()->submit_course_image_fulfilment(
             (int) $submission->courseid,
-            image_generation_service::DEFAULT_SIZE,
-            image_generation_service::DEFAULT_QUALITY,
             $payloadtitle,
             $payloadsummary
         );
@@ -985,13 +988,32 @@ class designer_service {
      *
      * @param string $jobid
      * @param int $userid
-     * @return array{status: string, completed: bool, failed: bool, image: ?string, error: ?string}
+     * @return array{status: string, completed: bool, failed: bool, image: ?string, error: ?string, imagecredithtml: string}
      */
     public function get_structure_image_status(string $jobid, int $userid): array {
         $submission = $this->submissions->get_submission($jobid);
         if (!$submission || (int) $submission->userid !== $userid) {
             throw new \moodle_exception('invalidinput', 'block_dixeo_designer');
         }
+        $status = $this->read_structure_image_status($jobid, $userid, $submission);
+        // Every status carries the credit of the image it names, because that image stays on the page.
+        $status['imagecredithtml'] = generated_image::credit_html(
+            (string) $status['image'],
+            $userid,
+            (int) ($submission->courseid ?? 0)
+        );
+        return $status;
+    }
+
+    /**
+     * Read the image job of a structure and persist its result when complete.
+     *
+     * @param string $jobid
+     * @param int $userid
+     * @param \stdClass $submission Submission of the job.
+     * @return array{status: string, completed: bool, failed: bool, image: ?string, error: ?string}
+     */
+    private function read_structure_image_status(string $jobid, int $userid, \stdClass $submission): array {
         $structure = $this->structures->get_by_jobid($jobid);
         if (!$structure) {
             throw new \moodle_exception('structurenotfound', 'block_dixeo_designer');
@@ -1037,7 +1059,33 @@ class designer_service {
             $userid
         );
         if ($jobstatus->is_completed()) {
-            $imageurl = $this->persist_generated_image($jobid, (array) ($jobstatus->result ?? []), (int) $userid);
+            $result = (array) ($jobstatus->result ?? []);
+            if (search_result::is_empty($result)) {
+                // The search found nothing: the course keeps the image it had.
+                $this->structures->set_image_state($jobid, null, 'failed', failure_message::CODE_NO_RESULT);
+                return [
+                    'status' => 'failed',
+                    'completed' => false,
+                    'failed' => true,
+                    'image' => $image,
+                    'error' => self::present_image_error(failure_message::CODE_NO_RESULT),
+                ];
+            }
+            try {
+                $attribution = apply_registry::require_valid_result($result, credit_policy::SLOT_COURSE_OVERVIEW);
+            } catch (\moodle_exception $e) {
+                // A searched image that cannot be credited is never shown: the course keeps the image it had.
+                debugging('Designer course image refused: ' . $e->getMessage(), DEBUG_DEVELOPER);
+                $this->structures->set_image_state($jobid, null, 'failed', failure_message::CODE_FAILED);
+                return [
+                    'status' => 'failed',
+                    'completed' => false,
+                    'failed' => true,
+                    'image' => $image,
+                    'error' => self::present_image_error(failure_message::CODE_FAILED),
+                ];
+            }
+            $imageurl = $this->persist_generated_image($jobid, $result, (int) $userid, $imagejobid, $attribution);
             $this->structures->set_image_state($jobid, null, 'completed', null);
             return [
                 'status' => 'completed',
@@ -1186,10 +1234,8 @@ class designer_service {
                     job_repository::delete_job((int) $previousjob->id);
                 }
                 [$payloadtitle, $payloadsummary] = $this->resolve_image_payload_from_structure_result($structureresult);
-                $operation = $this->get_image_service()->submit_course_image_job(
+                $operation = $this->get_image_service()->submit_course_image_fulfilment(
                     $draftcourseid,
-                    image_generation_service::DEFAULT_SIZE,
-                    image_generation_service::DEFAULT_QUALITY,
                     $payloadtitle,
                     $payloadsummary
                 );
@@ -1367,9 +1413,17 @@ class designer_service {
      * @param string $jobid
      * @param array $result
      * @param int $userid
+     * @param string $imagejobid Remote image job; an edit carries the credit of the image it started from.
+     * @param attribution|null $attribution Credit of a searched image, or null.
      * @return string
      */
-    private function persist_generated_image(string $jobid, array $result, int $userid): string {
+    private function persist_generated_image(
+        string $jobid,
+        array $result,
+        int $userid,
+        string $imagejobid,
+        ?attribution $attribution
+    ): string {
         $binary = \local_dixeo\service\image\result_helper::extract_image_binary_from_result($result);
         if ($binary === '') {
             throw new \moodle_exception('designer_image_generate_unavailable', 'block_dixeo_designer');
@@ -1404,6 +1458,10 @@ class designer_service {
             $filename
         )->out(false);
 
+        if ($attribution === null) {
+            image_credit_service::carry_over_edit($imagejobid, $binary);
+        }
+        image_credit_service::record_file($attribution, $file);
         $this->structures->set_structure_image($jobid, $url);
 
         return $url;

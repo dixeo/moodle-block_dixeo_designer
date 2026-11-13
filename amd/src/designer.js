@@ -165,6 +165,8 @@ define([
         history: [],
         /** Index into history for current state */
         historyIndex: -1,
+        /** Credit markup from the server. Rendered as is, so it is never kept in the structure, which users can save. */
+        imageCreditHtml: '',
         currentlyEditing: null,
         hasUnsavedChanges: false,
         pendingCollapseState: null,
@@ -458,6 +460,7 @@ define([
                     st = 'pending';
                 }
                 self.imageStatus = st;
+                self.imageCreditHtml = response.imagecredithtml || '';
                 self.imageFailureMessage = st === 'failed' ? (response[KEY_IMAGE_ERROR] || '') : '';
                 return self.ensureContentRejectedMessage();
             }).then(function() {
@@ -540,6 +543,7 @@ define([
                 title: this.structure.title || '',
                 summary: this.structure.summary || '',
                 image: this.structure.image || null,
+                imagecredithtml: this.imageCreditHtml,
                 jobid: this.jobid,
                 hasSections: this.structure.sections && this.structure.sections.length > 0,
                 sections: []
@@ -761,6 +765,7 @@ define([
                     if (resp.image && self.structure) {
                         self.structure.image = resp.image;
                     }
+                    self.imageCreditHtml = resp.imagecredithtml || '';
                     if (resp.status === 'processing' || resp.status === 'pending') {
                         self.setImageLoadingState(true);
                         return false;

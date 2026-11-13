@@ -656,6 +656,15 @@
     cursor: pointer;
 }
 
+#page-blocks-dixeo_designer-designer .course-overview .course-image.has-credit {
+    margin-bottom: 0;
+}
+
+#page-blocks-dixeo_designer-designer .course-overview .designer-course-image-credit {
+    max-width: 520px;
+    margin-bottom: var(--dixeo-structure-overview-image-gap);
+}
+
 #page-blocks-dixeo_designer-designer .course-overview .course-image img {
     width: 100%;
     max-width: 100%;
