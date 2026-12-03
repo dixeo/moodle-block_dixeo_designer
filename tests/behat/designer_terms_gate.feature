@@ -20,7 +20,8 @@ Feature: The course designer asks for the Dixeo Terms of Use
 
   @javascript
   Scenario: A user accepts the terms in the designer dialog and returns to the designer
-    Given I log in as "designer"
+    Given the Dixeo consent switch is on
+    And I log in as "designer"
     When I visit "/blocks/dixeo_designer/designer.php"
     Then I should see "Terms of Use and Privacy Notice"
     And I set the field "local-dixeo-consent-terms" to "1"
@@ -31,9 +32,19 @@ Feature: The course designer asks for the Dixeo Terms of Use
     And the url should match "/blocks/dixeo_designer/designer\.php"
 
   Scenario: A user who already accepted the terms sees no dialog
-    Given the following "local_dixeo > terms acceptances" exist:
+    Given the Dixeo consent switch is on
+    And the following "local_dixeo > terms acceptances" exist:
       | user     |
       | designer |
     And I log in as "designer"
     When I visit "/blocks/dixeo_designer/designer.php"
     Then "[data-region='local-dixeo-consent-lock']" "css_element" should not exist
+
+  @javascript
+  Scenario: With the consent switch off, the designer opens without the terms dialog
+    Given the Dixeo consent switch is off
+    And I log in as "designer"
+    When I visit "/blocks/dixeo_designer/designer.php"
+    Then "textarea[name='course_description']" "css_element" should exist
+    And "[data-region='local-dixeo-consent-lock']" "css_element" should not exist
+    And I should not see "Terms of Use and Privacy Notice"

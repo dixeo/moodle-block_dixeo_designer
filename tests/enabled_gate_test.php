@@ -98,6 +98,7 @@ final class enabled_gate_test extends \advanced_testcase {
         global $DB;
 
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(true);
         $this->setAdminUser();
         $block = $this->load_site_block();
         $filesbefore = $DB->count_records('files');
@@ -119,6 +120,27 @@ final class enabled_gate_test extends \advanced_testcase {
             ->create_terms_acceptance(['userid' => get_admin()->id]);
         $block->content = null;
         $form = (string) $block->get_content()->text;
+        $this->assertStringContainsString('name="course_description"', $form);
+        $this->assertStringNotContainsString(
+            get_string('consent_designer_link_terms', 'block_dixeo_designer'),
+            $form
+        );
+    }
+
+    /**
+     * With the consent switch off, the block shows the prompt form to a user who never accepted the terms.
+     */
+    public function test_block_shows_the_prompt_without_terms_when_the_switch_is_off(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(false);
+        $this->setAdminUser();
+        $this->assertFalse($DB->record_exists('local_dixeo_consent', ['userid' => get_admin()->id]));
+        $block = $this->load_site_block();
+
+        $form = (string) $block->get_content()->text;
+
         $this->assertStringContainsString('name="course_description"', $form);
         $this->assertStringNotContainsString(
             get_string('consent_designer_link_terms', 'block_dixeo_designer'),

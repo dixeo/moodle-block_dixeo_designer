@@ -78,6 +78,7 @@ final class entry_point_gate_test extends \advanced_testcase {
         assign_capability('local/dixeo:create', CAP_ALLOW, $roleid, $sysctx->id);
         role_assign($roleid, $this->user->id, $sysctx->id);
         $this->roleid = $roleid;
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(true);
         $this->getDataGenerator()->get_plugin_generator('local_dixeo')
             ->create_terms_acceptance(['userid' => $this->user->id]);
         $this->setUser($this->user);
@@ -157,6 +158,27 @@ final class entry_point_gate_test extends \advanced_testcase {
         $this->getDataGenerator()->get_plugin_generator('local_dixeo')->create_terms_acceptance(['userid' => $user->id]);
         dixeo_capability::require_designer_enabled_for_job($nodraft);
         dixeo_capability::require_designer_enabled_for_job($withdraft);
+    }
+
+    /**
+     * With the consent switch off, the designer gate lets a user who never accepted the terms through.
+     */
+    public function test_designer_gate_is_open_without_terms_when_the_switch_is_off(): void {
+        global $DB;
+
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(false);
+        $user = $this->create_designer_without_terms();
+        $this->assertFalse($DB->record_exists('local_dixeo_consent', ['userid' => $user->id]));
+        $course = $this->getDataGenerator()->create_course();
+        $this->create_submission('d0a1b2c3d4e5f60718293a4b5c6d7e8f9', (int) $course->id);
+
+        dixeo_capability::require_designer_enabled();
+        dixeo_capability::require_designer_enabled((int) $course->id);
+        dixeo_capability::require_designer_enabled_for_job('dd1038189370a18cccde2c367d6dd70c9');
+        dixeo_capability::require_designer_enabled_for_job('d0a1b2c3d4e5f60718293a4b5c6d7e8f9');
+
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(true);
+        $this->assert_consent_required(fn() => dixeo_capability::require_designer_enabled());
     }
 
     /**
