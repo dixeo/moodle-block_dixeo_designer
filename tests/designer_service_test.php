@@ -1266,4 +1266,141 @@ final class designer_service_test extends advanced_testcase {
         $again = $service->get_structure_image_status($jobid, $userid);
         $this->assertSame($expected, $again['error']);
     }
+
+    /**
+     * Stored image states that a status read must return without buying a new image.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function stopped_image_status_provider(): array {
+        return [
+            'failed' => ['failed'],
+            'cancelled' => ['cancelled'],
+            'completed without an image' => ['completed'],
+        ];
+    }
+
+    /**
+     * A status read starts no image once one was requested, whatever its outcome.
+     *
+     * @dataProvider stopped_image_status_provider
+     * @param string $stored Stored image status.
+     */
+    public function test_image_status_read_does_not_restart_a_stopped_image(string $stored): void {
+        $jobid = 'job-' . uniqid();
+        $this->structure_ready_for_course_image($jobid);
+        $structures = new \block_dixeo_designer\service\structure\repository();
+        $structures->set_image_state($jobid, null, $stored, null);
+
+        $status = $this->service_with_image_submits(0)->get_structure_image_status($jobid, (int) $this->user->id);
+
+        $this->assertSame($stored, $status['status']);
+        $this->assertNull($status['image']);
+        $this->assertSame($stored === 'failed', $status['failed']);
+        $row = $structures->get_by_jobid($jobid);
+        $this->assertNull($row->imagejobid);
+        $this->assertSame($stored, $row->imagestatus);
+    }
+
+    /**
+     * The same fixture with no image state starts exactly one image, so the refusals above come from the stored state.
+     */
+    public function test_image_status_read_starts_the_first_image_of_a_new_structure(): void {
+        $jobid = 'job-' . uniqid();
+        $this->structure_ready_for_course_image($jobid);
+
+        $status = $this->service_with_image_submits(1)->get_structure_image_status($jobid, (int) $this->user->id);
+
+        $this->assertSame('pending', $status['status']);
+        $row = (new \block_dixeo_designer\service\structure\repository())->get_by_jobid($jobid);
+        $this->assertSame('remote-image-1', $row->imagejobid);
+        $this->assertSame('pending', $row->imagestatus);
+    }
+
+    /**
+     * Regenerating a structure whose image failed clears the image state, so the next read starts one image.
+     */
+    public function test_regeneration_resets_a_failed_image_so_the_next_read_starts_one(): void {
+        $jobid = 'job-' . uniqid();
+        $userid = (int) $this->user->id;
+        $course = $this->structure_ready_for_course_image($jobid);
+        $structures = new \block_dixeo_designer\service\structure\repository();
+        $structures->set_image_state($jobid, null, 'failed', 'image_failed');
+
+        $coursecreation = $this->createMock(designer_course_creation_service::class);
+        $coursecreation->method('create_draft_course')->with($userid)->willReturn($course);
+
+        $service = new designer_service(
+            new \block_dixeo_designer\service\submission\service(),
+            new \block_dixeo_designer\service\submission\file_service(),
+            $structures,
+            $coursecreation,
+            null,
+            $this->image_job_service(1)
+        );
+        $service->prepare_generation($jobid, $userid, 'Regenerate with a new prompt', null);
+
+        $row = $structures->get_by_jobid($jobid);
+        $this->assertNull($row->imagejobid);
+        $this->assertNull($row->imagestatus);
+        $this->assertNull($row->imageerror);
+
+        $this->assertSame('pending', $service->get_structure_image_status($jobid, $userid)['status']);
+        $this->assertSame('remote-image-1', $structures->get_by_jobid($jobid)->imagejobid);
+    }
+
+    /**
+     * Store a structure without an image for a job bound to a draft course, with course images on and consent off.
+     *
+     * @param string $jobid Designer job id.
+     * @return \stdClass Draft course.
+     */
+    private function structure_ready_for_course_image(string $jobid): \stdClass {
+        global $DB;
+
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(false);
+        $course = $this->getDataGenerator()->create_course();
+        $submissions = new \block_dixeo_designer\service\submission\service();
+        $submission = $submissions->save_submission($jobid, (int) $this->user->id, 'Prompt', null);
+        $DB->set_field('block_dixeo_designer_submission', 'courseid', $course->id, ['id' => $submission->id]);
+        (new \block_dixeo_designer\service\structure\repository())->save_structure(
+            $jobid,
+            (int) $this->user->id,
+            '',
+            ['course_structure' => ['title' => 'Rivers', 'sections' => []]]
+        );
+
+        $actor = $this->user;
+        $this->setAdminUser();
+        $config = \local_dixeo\external\service_factory::get_settings_config();
+        $config->set('local_dixeo', 'image_generation_enabled', \context_system::instance(), '1');
+        $config->set('local_dixeo', 'image_generation_course_mode', \context_system::instance(), policy::MODE_GENERATE);
+        $this->setUser($actor);
+
+        return $course;
+    }
+
+    /**
+     * Designer service whose image submissions go to a job service mock expecting a fixed number of submits.
+     *
+     * @param int $submits Expected image submissions.
+     * @return designer_service
+     */
+    private function service_with_image_submits(int $submits): designer_service {
+        return new designer_service(null, null, null, null, null, $this->image_job_service($submits));
+    }
+
+    /**
+     * Job service mock that accepts a fixed number of image submissions.
+     *
+     * @param int $submits Expected image submissions.
+     * @return \local_dixeo\service\job_service
+     */
+    private function image_job_service(int $submits): \local_dixeo\service\job_service {
+        $jobservice = $this->createMock(\local_dixeo\service\job_service::class);
+        $jobservice->expects($this->exactly($submits))->method('submit_job')
+            ->willReturn(operation_result::pending('remote-image-1', 'pending', 0));
+        $jobservice->expects($this->never())->method('get_job_status');
+        return $jobservice;
+    }
 }

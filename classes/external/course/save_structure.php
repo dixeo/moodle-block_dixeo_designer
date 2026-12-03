@@ -53,6 +53,12 @@ final class save_structure extends external_api {
             'job_id' => new external_value(PARAM_TEXT, 'Job ID', VALUE_REQUIRED),
             'structure' => new external_value(PARAM_RAW, 'JSON structure', VALUE_REQUIRED),
             'sesskey' => new external_value(PARAM_RAW, 'Session key', VALUE_REQUIRED),
+            'retry_image' => new external_value(
+                PARAM_BOOL,
+                'Start the course image again when no image job is running',
+                VALUE_DEFAULT,
+                false
+            ),
         ]);
     }
 
@@ -63,12 +69,14 @@ final class save_structure extends external_api {
      * @param string $jobid The job identifier
      * @param string $structure JSON structure data
      * @param string $sesskey Session key
+     * @param bool $retryimage Start the course image again for an existing structure with no image job running
      * @return array Save result
      */
     public static function execute(
         string $jobid,
         string $structure,
-        string $sesskey
+        string $sesskey,
+        bool $retryimage = false
     ): array {
         global $DB, $USER;
 
@@ -76,6 +84,7 @@ final class save_structure extends external_api {
             'job_id' => $jobid,
             'structure' => $structure,
             'sesskey' => $sesskey,
+            'retry_image' => $retryimage,
         ]);
 
         $context = \context_system::instance();
@@ -110,6 +119,21 @@ final class save_structure extends external_api {
         if ($existing) {
             $DB->set_field('block_dixeo_designer_structure', 'structure', $structurejson, ['id' => $existing->id]);
             $DB->set_field('block_dixeo_designer_structure', 'timecreated', time(), ['id' => $existing->id]);
+
+            // A retry never replaces a running image job, so a repeated request buys at most one image.
+            if (
+                $params['retry_image']
+                    && empty($existing->imagejobid)
+                    && !empty($submission->courseid)
+                    && policy::is_enabled(
+                        policy::ENTITY_COURSE,
+                        policy::ACTION_GENERATE,
+                        dixeo_capability::image_policy_context_for_job($params['job_id'])
+                    )
+            ) {
+                $service = \block_dixeo_designer\service\designer_service_factory::get_designer_service();
+                $service->start_structure_image_generation($params['job_id'], $ownerid);
+            }
             return ['success' => true];
         }
 

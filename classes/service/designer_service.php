@@ -1002,9 +1002,10 @@ class designer_service {
         $imagejobid = (string) ($structure->imagejobid ?? '');
 
         if ($imagejobid === '') {
-            // Auto-start when structure has no image yet (first visit after generation).
+            // A read starts only the first image of a newly generated structure, which has no image state yet.
+            // Failed, cancelled and completed states are returned as stored; restarting is an explicit write.
             if (
-                !$image && !empty($submission->courseid)
+                $status === '' && !$image && !empty($submission->courseid)
                     && policy::is_enabled(
                         policy::ENTITY_COURSE,
                         policy::ACTION_GENERATE,
@@ -1128,11 +1129,14 @@ class designer_service {
         }
 
         $structure = $this->structures->get_by_jobid($jobid);
-        if ($structure && !empty($structure->imagejobid)) {
-            $courseid = ($submission && !empty($submission->courseid)) ? (int) $submission->courseid : null;
-            $ownerid = $submission ? (int) $submission->userid : 0;
-            $this->cancel_image_job_if_running((string) $structure->imagejobid, $courseid, $ownerid);
-            $this->structures->set_image_state($jobid, null, 'cancelled', null);
+        if ($structure) {
+            if (!empty($structure->imagejobid)) {
+                $courseid = ($submission && !empty($submission->courseid)) ? (int) $submission->courseid : null;
+                $ownerid = $submission ? (int) $submission->userid : 0;
+                $this->cancel_image_job_if_running((string) $structure->imagejobid, $courseid, $ownerid);
+            }
+            // The regenerated structure gets its first image on the next status read, like a new one.
+            $this->structures->set_image_state($jobid, null, null, null);
         }
 
         if ($submission && !empty($submission->courseid)) {

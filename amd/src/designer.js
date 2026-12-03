@@ -55,6 +55,7 @@ define([
 
     // Web service / Mustache keys that must remain snake_case (accessed via consts).
     var KEY_JOB_ID = 'job_id';
+    var KEY_RETRY_IMAGE = 'retry_image';
     var KEY_SCOPE_PATH = 'scope_path';
     var KEY_IMAGE_CAN_GENERATE = 'image_can_generate';
     var KEY_IMAGE_CAN_EDIT = 'image_can_edit';
@@ -477,7 +478,8 @@ define([
             this.syncImagePromptRejected();
             this.renderStructure();
             this.updateUndoRedoButtons();
-            var shouldPoll = this.imageCanGenerate && this.imageStatus !== 'failed' && (
+            var terminal = this.imageStatus === 'failed' || this.imageStatus === 'cancelled';
+            var shouldPoll = this.imageCanGenerate && !terminal && (
                 !this.structure.image ||
                 this.imageStatus === 'pending' ||
                 this.imageStatus === 'processing'
@@ -490,9 +492,12 @@ define([
 
         /**
          * Save structure to server (used only when user clicks "Create course")
+         *
+         * @param {Object} [options]
+         * @param {boolean} [options.retryImage] Also start the course image again when no image job is running.
          * @return {Promise}
          */
-        saveStructure: function() {
+        saveStructure: function(options) {
             var self = this;
             this.showSavingIndicator();
 
@@ -501,6 +506,9 @@ define([
                 sesskey: Config.sesskey
             };
             args[KEY_JOB_ID] = this.jobid;
+            if (options && options.retryImage) {
+                args[KEY_RETRY_IMAGE] = true;
+            }
 
             // Sent once: a lost save is reported, never resent.
             return Network.call({
@@ -546,10 +554,11 @@ define([
             };
             templateContext[KEY_DESIGNER_IMAGE_SRC] = imageVisual.src;
             templateContext[KEY_DESIGNER_IMAGE_CLASS] = imageVisual.className;
-            var initialImageFailed = this.imageStatus === 'failed' && !this.structure.image;
+            var initialImageStopped = (this.imageStatus === 'failed' || this.imageStatus === 'cancelled') &&
+                !this.structure.image;
             templateContext[KEY_DESIGNER_IMAGE_SHOW_LOADING] = false;
             templateContext[KEY_DESIGNER_IMAGE_ALLOW_EDIT] = Boolean(this.imageCanEdit) && !!this.structure.image;
-            templateContext[KEY_DESIGNER_IMAGE_ALLOW_RETRY] = initialImageFailed && Boolean(this.imageCanGenerate);
+            templateContext[KEY_DESIGNER_IMAGE_ALLOW_RETRY] = initialImageStopped && Boolean(this.imageCanGenerate);
             templateContext[KEY_DESIGNER_SHOW_COURSE_IMAGE_AREA] = Boolean(imageVisual.src) ||
                 Boolean(this.imageCanGenerate);
 
@@ -780,6 +789,12 @@ define([
                         self.clearImageStatusPoll();
                         return self.ensureContentRejectedMessage();
                     }
+                    // Any other status (cancelled, idle, completed without an image) is terminal.
+                    self.imageStatus = resp.status || 'idle';
+                    self.imageFailureMessage = '';
+                    self.setImageLoadingState(false);
+                    self.clearImageStatusPoll();
+                    self.renderStructure();
                     return false;
                 }).then(function(loaded) {
                     if (loaded === false) {
@@ -864,7 +879,7 @@ define([
                 if (ok === false) {
                     return false;
                 }
-                return self.saveStructure();
+                return self.saveStructure({retryImage: true});
             }).then(function(saved) {
                 if (saved === false) {
                     return enableRetry();

@@ -440,6 +440,83 @@ final class external_test extends advanced_testcase {
         $this->assertEquals('Updated', $decoded['course_structure']['title']);
     }
 
+    /**
+     * Retry cases for an existing structure: retry flag, running image job id, expected image starts.
+     *
+     * @return array<string, array{0: bool, 1: ?string, 2: int}>
+     */
+    public static function save_structure_retry_image_provider(): array {
+        return [
+            'retry after a failure starts one image' => [true, null, 1],
+            'retry while an image job runs starts none' => [true, 'remote-image-running', 0],
+            'a plain save starts none' => [false, null, 0],
+        ];
+    }
+
+    /**
+     * Saving an existing structure starts its course image again only when asked and no image job runs.
+     *
+     * @dataProvider save_structure_retry_image_provider
+     * @param bool $retry Value of retry_image.
+     * @param string|null $imagejobid Image job id stored on the structure.
+     * @param int $starts Expected image starts.
+     */
+    public function test_save_structure_retry_image(bool $retry, ?string $imagejobid, int $starts): void {
+        global $DB;
+
+        $jobid = 'd' . bin2hex(random_bytes(16));
+        $course = $this->getDataGenerator()->create_course();
+        $this->create_submission($jobid);
+        $DB->set_field('block_dixeo_designer_submission', 'courseid', $course->id, ['jobid' => $jobid]);
+        $DB->insert_record('block_dixeo_designer_structure', (object) [
+            'jobid' => $jobid,
+            'userid' => $this->user->id,
+            'description' => '',
+            'structure' => json_encode(['course_structure' => ['title' => 'Old', 'sections' => []]]),
+            'imagejobid' => $imagejobid,
+            'imagestatus' => $imagejobid === null ? 'failed' : 'pending',
+            'timecreated' => time(),
+        ]);
+        $this->enable_course_image_generation();
+
+        $service = $this->getMockBuilder(designer_service::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['start_structure_image_generation'])
+            ->getMock();
+        $service->expects($this->exactly($starts))
+            ->method('start_structure_image_generation')
+            ->with($jobid, (int) $this->user->id)
+            ->willReturn(['started' => true, 'status' => 'pending', 'image' => null, 'error' => null]);
+        designer_service_factory::set_test_designer_service($service);
+
+        $result = save_structure::execute(
+            $jobid,
+            json_encode(['course_structure' => ['title' => 'Updated', 'sections' => []]]),
+            $this->sesskey,
+            $retry
+        );
+
+        $this->assertTrue($result['success']);
+        $decoded = json_decode($DB->get_field('block_dixeo_designer_structure', 'structure', ['jobid' => $jobid]), true);
+        $this->assertSame('Updated', $decoded['course_structure']['title']);
+    }
+
+    /**
+     * Turn course image generation on at the Dixeo layer.
+     *
+     * @return void
+     */
+    private function enable_course_image_generation(): void {
+        $actor = $this->user;
+        $this->setAdminUser();
+        $config = \local_dixeo\external\service_factory::get_settings_config();
+        $config->set('local_dixeo', 'image_generation_enabled', \context_system::instance(), '1');
+        $config->set('local_dixeo', 'image_generation_course_mode', \context_system::instance(), 'generate');
+        $this->setUser($actor);
+        $this->sesskey = sesskey();
+        $_POST['sesskey'] = $this->sesskey;
+    }
+
     public function test_save_structure_throws_on_invalid_json(): void {
         $this->expectException(\moodle_exception::class);
         save_structure::execute('dac15a52e59f363d653442a598ffab484', 'not valid json{', $this->sesskey);
