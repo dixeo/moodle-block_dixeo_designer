@@ -196,6 +196,77 @@ final class designer_course_creation_service_test extends advanced_testcase {
         );
     }
 
+    public function test_finalize_draft_course_stores_summaries_as_escaped_text(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $pending = operation_result::pending('module-op-1', 'processing', 10);
+        $this->mockmodulegen->method('submit_fill_job_for_course')->willReturn($pending);
+        $this->mockjobservice->method('wait_for_job')->willReturn($pending);
+
+        $summary = "<img src=x onerror=alert(1)><script>x</script>a < b\nline2";
+        $result = [
+            'title' => 'Rivers',
+            'summary' => $summary,
+            'sections' => [
+                [
+                    'title' => 'Source',
+                    'summary' => $summary,
+                    'modules' => [
+                        ['type' => 'page', 'title' => 'Module 1', 'instructions' => 'M instructions'],
+                    ],
+                ],
+            ],
+        ];
+
+        (new designer_course_creation_service())->finalize_draft_course($course->id, $result, 2, 'djobsummary');
+        $this->assertDebuggingCalled(null, DEBUG_DEVELOPER);
+
+        $stored = [
+            $DB->get_field('course', 'summary', ['id' => $course->id]),
+            $DB->get_field('course_sections', 'summary', ['course' => $course->id, 'section' => 1]),
+        ];
+        foreach ($stored as $html) {
+            $this->assertStringNotContainsString('<img', $html);
+            $this->assertStringNotContainsString('<script', $html);
+            $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
+            $this->assertStringContainsString('a &lt; b', $html);
+            $this->assertStringContainsString("<br>\nline2", $html);
+        }
+    }
+
+    public function test_finalize_draft_course_stores_empty_or_non_string_summaries_as_empty(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course(['summary' => 'Old summary']);
+        $pending = operation_result::pending('module-op-1', 'processing', 10);
+        $this->mockmodulegen->method('submit_fill_job_for_course')->willReturn($pending);
+        $this->mockjobservice->method('wait_for_job')->willReturn($pending);
+
+        $result = [
+            'title' => 'Rivers',
+            'summary' => ['<b>not text</b>'],
+            'sections' => [
+                [
+                    'title' => 'Source',
+                    'summary' => "  \n ",
+                    'modules' => [
+                        ['type' => 'page', 'title' => 'Module 1', 'instructions' => 'M instructions'],
+                    ],
+                ],
+            ],
+        ];
+
+        (new designer_course_creation_service())->finalize_draft_course($course->id, $result, 2, 'djobemptysummary');
+        $this->assertDebuggingCalled(null, DEBUG_DEVELOPER);
+
+        $this->assertSame('', $DB->get_field('course', 'summary', ['id' => $course->id]));
+        $this->assertSame(
+            '',
+            $DB->get_field('course_sections', 'summary', ['course' => $course->id, 'section' => 1])
+        );
+    }
+
     public function test_finalize_draft_course_folds_accents_into_the_shortname(): void {
         $course = $this->getDataGenerator()->create_course();
         $pending = operation_result::pending('module-op-1', 'processing', 10);

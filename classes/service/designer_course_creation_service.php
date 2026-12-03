@@ -114,6 +114,17 @@ class designer_course_creation_service {
     }
 
     /**
+     * Turn a structure summary, which the designer edits as plain text, into safe HTML.
+     *
+     * @param mixed $value Summary from the course structure.
+     * @return string Escaped text with line breaks, or an empty string.
+     */
+    private function summary_html($value): string {
+        $text = is_string($value) ? trim($value) : '';
+        return $text === '' ? '' : nl2br(s($text), false);
+    }
+
+    /**
      * Finalize a draft course after structure is ready: rename, sections, materialize modules.
      *
      * @param int $courseid
@@ -169,7 +180,7 @@ class designer_course_creation_service {
         $course->shortname = $this->generate_unique_shortname($title);
         // Finalized courses must not keep the draft marker, or scheduled cleanup can delete them.
         $course->idnumber = '';
-        $course->summary = $data['summary'] ?? '';
+        $course->summary = $this->summary_html($data['summary'] ?? '');
         $course->summaryformat = FORMAT_HTML;
         $course->format = $defaultformat;
         $course->numsections = $sectiontotal;
@@ -187,7 +198,7 @@ class designer_course_creation_service {
                 return null;
             }
             $section->name = trim(clean_param((string) ($sectiondata['title'] ?? ''), PARAM_TEXT));
-            $section->summary = $sectiondata['summary'] ?? '';
+            $section->summary = $this->summary_html($sectiondata['summary'] ?? '');
             $section->summaryformat = FORMAT_HTML;
             $DB->update_record('course_sections', $section);
         }
