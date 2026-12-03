@@ -243,12 +243,15 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
 
     /**
      * Erasing a user queues remote deletion of their job ids and draft courses, after the rows are gone.
+     *
+     * A course is a draft only when the designer recorded it; a draft-looking ID number is not enough.
      */
     public function test_delete_data_for_user_queues_remote_erasure(): void {
         $user = $this->getDataGenerator()->create_user();
         $other = $this->getDataGenerator()->create_user();
         $draft = $this->getDataGenerator()->create_course(['idnumber' => 'dixeo_draft_privacy']);
-        $finished = $this->getDataGenerator()->create_course(['idnumber' => 'finished']);
+        (new \block_dixeo_designer\service\draft\repository())->add((int) $draft->id);
+        $finished = $this->getDataGenerator()->create_course(['idnumber' => 'dixeo_draft_finished']);
         $this->insert_submission('djobdraft', (int) $user->id, (int) $draft->id);
         $this->insert_submission('djobfinished', (int) $user->id, (int) $finished->id);
         $this->insert_submission('djobgone', (int) $user->id, 999999);

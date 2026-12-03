@@ -24,7 +24,7 @@
 
 namespace block_dixeo_designer\privacy;
 
-use block_dixeo_designer\service\designer_course_creation_service;
+use block_dixeo_designer\service\draft\repository as draft_repository;
 use block_dixeo_designer\task\erase_remote_data;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
@@ -36,6 +36,8 @@ use core_privacy\local\request\writer;
 
 /**
  * Privacy provider for designer submissions, structures, files, and external Dixeo transfers.
+ *
+ * The block_dixeo_designer_draft table holds course ids and times only, no user data, so it is not declared.
  *
  * @package    block_dixeo_designer
  * @copyright  2026 Dixeo (contact@dixeo.com)
@@ -473,17 +475,23 @@ class provider implements
         global $DB;
 
         $jobids = $structurejobids;
-        $courseids = [];
+        $candidates = [];
         foreach ($submissions as $submission) {
             $jobids[] = (string) $submission->jobid;
             $courseid = (int) ($submission->courseid ?? 0);
-            if ($courseid <= SITEID) {
-                continue;
+            if ($courseid > (int) SITEID) {
+                $candidates[] = $courseid;
             }
-            $idnumber = $DB->get_field('course', 'idnumber', ['id' => $courseid]);
-            if ($idnumber === false || strpos((string) $idnumber, designer_course_creation_service::IDNUMBER_DRAFT_PREFIX) === 0) {
-                $courseids[] = $courseid;
-            }
+        }
+        $candidates = array_values(array_unique($candidates));
+
+        $courseids = [];
+        if ($candidates) {
+            // A course that is gone is erased remotely too; an existing course only while it is a recorded draft.
+            [$insql, $inparams] = $DB->get_in_or_equal($candidates);
+            $existing = array_map('intval', $DB->get_fieldset_select('course', 'id', "id {$insql}", $inparams));
+            $drafts = (new draft_repository())->filter_draft_courseids($candidates);
+            $courseids = array_values(array_unique(array_merge(array_diff($candidates, $existing), $drafts)));
         }
 
         erase_remote_data::queue($userid, $jobids, $courseids);

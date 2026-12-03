@@ -22,6 +22,7 @@ global $CFG;
 
 use advanced_testcase;
 use block_dixeo_designer\service\designer_course_creation_service;
+use block_dixeo_designer\service\draft\repository as draft_repository;
 use block_dixeo_designer\service\submission\file_service;
 use local_dixeo\dto\operation_result;
 use local_dixeo\external\service_factory;
@@ -597,6 +598,72 @@ final class designer_course_creation_service_test extends advanced_testcase {
 
         $this->assertTrue($DB->record_exists('course_modules', ['id' => $upload->cmid]));
         $this->assertFalse($DB->record_exists('course_modules', ['id' => $page->cmid]));
+    }
+
+    public function test_delete_draft_course_refuses_a_course_that_is_not_a_recorded_draft(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course([
+            'idnumber' => designer_course_creation_service::IDNUMBER_DRAFT_PREFIX . 'evil',
+        ]);
+
+        $this->assertFalse((new designer_course_creation_service())->delete_draft_course((int) $course->id));
+        $this->assertTrue($DB->record_exists('course', ['id' => $course->id]));
+    }
+
+    public function test_delete_draft_course_deletes_a_recorded_draft(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $drafts = new draft_repository();
+        $drafts->add((int) $course->id);
+
+        $this->assertTrue((new designer_course_creation_service($drafts))->delete_draft_course((int) $course->id));
+        $this->assertFalse($DB->record_exists('course', ['id' => $course->id]));
+        $this->assertFalse($drafts->exists((int) $course->id));
+    }
+
+    public function test_finalize_draft_course_removes_the_draft_record(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $drafts = new draft_repository();
+        $drafts->add((int) $course->id);
+        $pending = operation_result::pending('module-op-1', 'processing', 10);
+        $this->mockmodulegen->method('submit_fill_job_for_course')->willReturn($pending);
+        $this->mockjobservice->method('wait_for_job')->willReturn($pending);
+
+        $result = [
+            'title' => 'Rivers',
+            'sections' => [
+                ['title' => 'Source', 'modules' => [
+                    ['type' => 'page', 'title' => 'Module 1', 'instructions' => 'M instructions'],
+                ]],
+            ],
+        ];
+        (new designer_course_creation_service($drafts))->finalize_draft_course($course->id, $result, 2, 'djobdraftrow');
+        $this->assertDebuggingCalled(null, DEBUG_DEVELOPER);
+
+        $this->assertFalse($drafts->exists((int) $course->id));
+    }
+
+    public function test_restore_draft_course_metadata_after_cancel_records_a_fresh_draft(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $DB->insert_record('block_dixeo_designer_draft', (object) ['courseid' => $course->id, 'timecreated' => 1000]);
+        $before = time();
+
+        $service = new designer_course_creation_service();
+        $this->assertTrue($service->restore_draft_course_metadata_after_cancel((int) $course->id));
+
+        $this->assertSame(1, $DB->count_records('block_dixeo_designer_draft', ['courseid' => $course->id]));
+        $this->assertGreaterThanOrEqual(
+            $before,
+            (int) $DB->get_field('block_dixeo_designer_draft', 'timecreated', ['courseid' => $course->id])
+        );
+
+        $DB->delete_records('block_dixeo_designer_draft', ['courseid' => $course->id]);
+        $this->assertTrue($service->restore_draft_course_metadata_after_cancel((int) $course->id));
+        $this->assertTrue((new draft_repository())->exists((int) $course->id));
     }
 
     public function test_restore_draft_course_metadata_after_cancel_sets_draft_like_fields(): void {

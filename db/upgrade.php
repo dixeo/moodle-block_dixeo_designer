@@ -29,7 +29,9 @@
  * @return bool always true
  */
 function xmldb_block_dixeo_designer_upgrade($oldversion) {
-    global $DB;
+    global $CFG, $DB;
+
+    require_once($CFG->dirroot . '/blocks/dixeo_designer/db/upgradelib.php');
 
     $dbman = $DB->get_manager();
 
@@ -240,6 +242,24 @@ function xmldb_block_dixeo_designer_upgrade($oldversion) {
         }
 
         upgrade_block_savepoint(true, 2026110500, 'dixeo_designer');
+    }
+
+    if ($oldversion < 2026120300) {
+        // Draft courses are recorded in their own table; the course ID number no longer decides deletion.
+        $table = new xmldb_table('block_dixeo_designer_draft');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('courseid_fk', XMLDB_KEY_FOREIGN_UNIQUE, ['courseid'], 'course', ['id']);
+
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        block_dixeo_designer_backfill_draft_courses();
+
+        upgrade_block_savepoint(true, 2026120300, 'dixeo_designer');
     }
 
     return true;

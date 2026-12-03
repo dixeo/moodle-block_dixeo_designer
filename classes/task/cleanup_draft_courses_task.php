@@ -20,7 +20,7 @@ use block_dixeo_designer\privacy\provider;
 use block_dixeo_designer\service\submission\file_service;
 
 /**
- * Scheduled task: delete draft courses (idnumber dixeo_draft_*) older than 1 hour.
+ * Scheduled task: delete recorded designer draft courses older than 1 hour, and abandoned submissions.
  *
  * @package    block_dixeo_designer
  * @copyright  2026 Dixeo
@@ -29,10 +29,6 @@ use block_dixeo_designer\service\submission\file_service;
 class cleanup_draft_courses_task extends \core\task\scheduled_task {
     /** @var int Cleanup threshold in seconds. */
     private const OLDER_THAN_SECONDS = 3600;
-
-    /** @var string */
-    private const DRAFT_PREFIX = 'dixeo_draft_';
-
 
     /**
      * Task name.
@@ -53,18 +49,18 @@ class cleanup_draft_courses_task extends \core\task\scheduled_task {
         $deleted = $creation->cleanup_draft_courses_older_than(self::OLDER_THAN_SECONDS);
 
         $olderthan = time() - self::OLDER_THAN_SECONDS;
-        $prefixparam = self::DRAFT_PREFIX . '%';
         $submissions = $DB->get_records_sql(
             "SELECT s.id, s.jobid, s.userid
                FROM {block_dixeo_designer_submission} s
           LEFT JOIN {course} c ON c.id = s.courseid
+          LEFT JOIN {block_dixeo_designer_draft} d ON d.courseid = s.courseid
               WHERE s.timemodified < :olderthan
                 AND (
                     s.courseid IS NULL
                     OR c.id IS NULL
-                    OR (" . $DB->sql_like('c.idnumber', ':draftprefix', false, false) . " AND c.startdate < :olderthan2)
+                    OR (d.id IS NOT NULL AND d.timecreated < :olderthan2)
                 )",
-            ['olderthan' => $olderthan, 'draftprefix' => $prefixparam, 'olderthan2' => $olderthan]
+            ['olderthan' => $olderthan, 'olderthan2' => $olderthan]
         );
 
         $deletedsubmissions = 0;

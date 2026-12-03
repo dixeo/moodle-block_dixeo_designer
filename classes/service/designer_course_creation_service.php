@@ -27,15 +27,28 @@ use local_dixeo\service\image\structure\structure_target;
 /**
  * Creates and finalizes Moodle courses for the designer workflow (block-owned).
  *
- * Draft courses use idnumber prefix dixeo_draft_*. Uses local_dixeo for file sync and module generation API only.
+ * Draft courses are recorded in {@see draft\repository}; only a recorded draft may be deleted without force.
+ * Uses local_dixeo for file sync and module generation API only.
  *
  * @package    block_dixeo_designer
  * @copyright  2026 Dixeo
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class designer_course_creation_service {
-    /** @var string idnumber prefix for draft courses (cleanup matches this). */
+    /** @var string ID number prefix of draft courses: a display marker that authorises nothing. */
     public const IDNUMBER_DRAFT_PREFIX = 'dixeo_draft_';
+
+    /** @var draft\repository Designer draft course records. */
+    private draft\repository $drafts;
+
+    /**
+     * Constructor.
+     *
+     * @param draft\repository|null $drafts Draft course records; injected for tests.
+     */
+    public function __construct(?draft\repository $drafts = null) {
+        $this->drafts = $drafts ?? new draft\repository();
+    }
 
     /**
      * Create an empty draft course for structure generation.
@@ -84,17 +97,20 @@ class designer_course_creation_service {
         ];
 
         $course = \create_course($coursedata);
+        $this->drafts->add((int) $course->id);
         $this->enrol_user((int) $course->id, $userid);
 
         return $course;
     }
 
     /**
-     * Delete a draft course by id (only if idnumber matches dixeo_draft_*).
+     * Delete a draft course by id.
+     *
+     * Without force, only a course recorded as a designer draft is deleted.
      *
      * @param int $courseid
-     * @param bool $force
-     * @return bool
+     * @param bool $force Delete the course even when it is not a recorded draft (the owner's own cancel).
+     * @return bool True when the course was deleted.
      */
     public function delete_draft_course(int $courseid, bool $force = false): bool {
         global $CFG, $DB;
@@ -103,10 +119,10 @@ class designer_course_creation_service {
         if (!$course) {
             return false;
         }
-        if (!$force && strpos($course->idnumber ?? '', self::IDNUMBER_DRAFT_PREFIX) !== 0) {
-            return true;
+        if (!$force && !$this->drafts->exists($courseid)) {
+            return false;
         }
-        if ((int) $course->id === SITEID) {
+        if ((int) $course->id === (int) SITEID) {
             return false;
         }
 
@@ -190,7 +206,8 @@ class designer_course_creation_service {
         }
         $course->fullname = $title;
         $course->shortname = $this->generate_unique_shortname($title);
-        // Finalized courses must not keep the draft marker, or scheduled cleanup can delete them.
+        // A course stops being a draft once its finalize starts; the hourly cleanup never deletes it.
+        $this->drafts->remove($courseid);
         $course->idnumber = '';
         $course->summary = $this->summary_html($data['summary'] ?? '');
         $course->summaryformat = FORMAT_HTML;
@@ -608,31 +625,20 @@ class designer_course_creation_service {
     }
 
     /**
-     * Delete draft courses older than the given seconds (by startdate).
+     * Delete recorded draft courses that became drafts more than the given seconds ago.
      *
      * @param int $olderthanseconds
      * @return int Number of courses deleted.
      */
     public function cleanup_draft_courses_older_than(int $olderthanseconds): int {
-        global $DB;
-
-        $prefix = self::IDNUMBER_DRAFT_PREFIX;
-        $olderthan = time() - $olderthanseconds;
-
-        $courses = $DB->get_recordset_sql(
-            "SELECT id, idnumber FROM {course}
-             WHERE " . $DB->sql_like('idnumber', ':prefix', false, false) . "
-             AND startdate < :olderthan",
-            ['prefix' => $prefix . '%', 'olderthan' => $olderthan]
-        );
+        $this->drafts->delete_orphans();
 
         $deleted = 0;
-        foreach ($courses as $course) {
-            if ($this->delete_draft_course((int) $course->id)) {
+        foreach ($this->drafts->get_courseids_created_before(time() - $olderthanseconds) as $courseid) {
+            if ($this->delete_draft_course($courseid)) {
                 $deleted++;
             }
         }
-        $courses->close();
 
         return $deleted;
     }
@@ -1145,6 +1151,7 @@ class designer_course_creation_service {
 
         update_course($course);
         rebuild_course_cache($courseid, true);
+        $this->drafts->add($courseid);
 
         return true;
     }

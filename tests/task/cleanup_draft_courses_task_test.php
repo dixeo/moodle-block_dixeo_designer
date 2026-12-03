@@ -23,6 +23,8 @@ require_once($CFG->dirroot . '/blocks/dixeo_designer/classes/task/cleanup_draft_
 
 use advanced_testcase;
 use block_dixeo_designer\privacy\provider;
+use block_dixeo_designer\service\designer_course_creation_service;
+use block_dixeo_designer\service\draft\repository as draft_repository;
 use block_dixeo_designer\service\submission\file_service;
 
 /**
@@ -56,40 +58,75 @@ final class cleanup_draft_courses_task_test extends advanced_testcase {
     public function test_execute_deletes_old_draft_course(): void {
         global $DB;
 
-        $category = $this->getDataGenerator()->create_category();
-        $course = $this->getDataGenerator()->create_course([
-            'category' => $category->id,
-            'fullname' => 'Old draft',
-            'shortname' => 'draft-old',
-            'idnumber' => 'dixeo_draft_20200101_120000',
-            'startdate' => time() - 7200, // 2 hours ago
-        ]);
-        $this->assertTrue($DB->record_exists('course', ['id' => $course->id]));
+        $this->setAdminUser();
+        $course = (new designer_course_creation_service())->create_draft_course(get_admin()->id);
+        $this->age_draft((int) $course->id, time() - 7200);
 
         $this->expectOutputRegex('/Deleted 1 draft course/');
         $task = new cleanup_draft_courses_task();
         $task->execute();
 
         $this->assertFalse($DB->record_exists('course', ['id' => $course->id]));
+        $this->assertFalse((new draft_repository())->exists((int) $course->id));
     }
 
     public function test_execute_does_not_delete_recent_draft(): void {
         global $DB;
 
-        $category = $this->getDataGenerator()->create_category();
         $course = $this->getDataGenerator()->create_course([
-            'category' => $category->id,
             'fullname' => 'Recent draft',
-            'shortname' => 'draft-recent',
             'idnumber' => 'dixeo_draft_20991231_235959',
-            'startdate' => time() - 1800, // 30 minutes ago
+            'startdate' => time() - 7200,
         ]);
-        $this->assertTrue($DB->record_exists('course', ['id' => $course->id]));
+        (new draft_repository())->add((int) $course->id);
+        $this->age_draft((int) $course->id, time() - 1800);
 
         $task = new cleanup_draft_courses_task();
         $task->execute();
 
         $this->assertTrue($DB->record_exists('course', ['id' => $course->id]));
+    }
+
+    public function test_execute_keeps_a_course_whose_idnumber_was_set_to_the_draft_marker(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course([
+            'fullname' => 'Live course',
+            'idnumber' => 'dixeo_draft_evil',
+            'startdate' => time() - 7200,
+        ]);
+        $old = time() - 7200;
+        $jobid = 'job-' . uniqid();
+        $DB->insert_record('block_dixeo_designer_submission', (object) [
+            'jobid' => $jobid,
+            'userid' => $this->getDataGenerator()->create_user()->id,
+            'prompt' => 'Linked to the live course',
+            'status' => 'draft',
+            'courseid' => $course->id,
+            'timecreated' => $old,
+            'timemodified' => $old,
+        ]);
+
+        $task = new cleanup_draft_courses_task();
+        $task->execute();
+
+        $this->assertTrue($DB->record_exists('course', ['id' => $course->id]));
+        $this->assertTrue($DB->record_exists('block_dixeo_designer_submission', ['jobid' => $jobid]));
+    }
+
+    public function test_execute_removes_draft_rows_whose_course_is_gone(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $DB->insert_record('block_dixeo_designer_draft', (object) [
+            'courseid' => (int) $course->id + 1000,
+            'timecreated' => time(),
+        ]);
+
+        $task = new cleanup_draft_courses_task();
+        $task->execute();
+
+        $this->assertSame(0, $DB->count_records('block_dixeo_designer_draft'));
     }
 
     public function test_execute_does_not_delete_non_draft_course(): void {
@@ -269,5 +306,18 @@ final class cleanup_draft_courses_task_test extends advanced_testcase {
             '/',
             $otherimage->get_filename()
         ));
+    }
+
+    /**
+     * Set when a recorded draft course became a draft.
+     *
+     * @param int $courseid Draft course id.
+     * @param int $timecreated Unix time.
+     * @return void
+     */
+    private function age_draft(int $courseid, int $timecreated): void {
+        global $DB;
+
+        $DB->set_field('block_dixeo_designer_draft', 'timecreated', $timecreated, ['courseid' => $courseid]);
     }
 }
