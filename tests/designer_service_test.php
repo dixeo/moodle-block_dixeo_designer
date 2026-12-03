@@ -1403,4 +1403,137 @@ final class designer_service_test extends advanced_testcase {
         $jobservice->expects($this->never())->method('get_job_status');
         return $jobservice;
     }
+
+    /**
+     * A finalize that creates the course refuses while another request holds the job lock, and leaves its progress alone.
+     */
+    public function test_finalize_course_refuses_while_the_job_lock_is_held(): void {
+        $jobid = 'job-' . uniqid();
+        $userid = (int) $this->user->id;
+        $this->use_db_record_locks();
+        (new \block_dixeo_designer\service\submission\service())->save_submission($jobid, $userid, 'Prompt', null);
+        $progress = [
+            'owner_userid' => $userid,
+            'cancelled' => true,
+            'phase' => workflow_constants::FINALIZE_PHASE_GENERATING_CONTENT,
+            'module_index' => 3,
+            'module_total' => 9,
+        ];
+        $cache = \cache::make('block_dixeo_designer', 'finalize_progress');
+        $cache->set($jobid, $progress);
+
+        $service = $this->service_without_remote_work();
+        $held = \core\lock\lock_config::get_lock_factory('block_dixeo_designer')->get_lock('job_' . $jobid, 0);
+        $this->assertNotFalse($held);
+        try {
+            $service->finalize_course($jobid, $userid, true, 'quick');
+            $this->fail('A second finalize ran while the first held the job lock.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('designer_error_job_in_progress', $e->errorcode);
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame($progress, $cache->get($jobid));
+    }
+
+    /**
+     * A structure job submission refuses while another request holds the job lock.
+     */
+    public function test_submit_structure_generation_refuses_while_the_job_lock_is_held(): void {
+        global $DB;
+
+        $jobid = 'job-' . uniqid();
+        $userid = (int) $this->user->id;
+        $this->use_db_record_locks();
+        $course = $this->getDataGenerator()->create_course();
+        $submission = (new \block_dixeo_designer\service\submission\service())
+            ->save_submission($jobid, $userid, 'A prompt long enough for the structure job', null);
+        $DB->update_record('block_dixeo_designer_submission', (object) [
+            'id' => $submission->id,
+            'courseid' => $course->id,
+            'status' => workflow_constants::SUBMISSION_STATUS_SYNCING_FILES,
+        ]);
+
+        $service = $this->service_without_remote_work();
+        $held = \core\lock\lock_config::get_lock_factory('block_dixeo_designer')->get_lock('job_' . $jobid, 0);
+        $this->assertNotFalse($held);
+        try {
+            $service->submit_structure_generation($jobid, $userid);
+            $this->fail('A second structure job was submitted while the first held the job lock.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('designer_error_job_in_progress', $e->errorcode);
+        } finally {
+            $held->release();
+        }
+
+        $this->assertSame(
+            workflow_constants::SUBMISSION_STATUS_SYNCING_FILES,
+            $DB->get_field('block_dixeo_designer_submission', 'status', ['id' => $submission->id])
+        );
+    }
+
+    /**
+     * A finalize that fails releases the job lock, so the next request can take it.
+     */
+    public function test_finalize_course_releases_the_job_lock_after_a_failure(): void {
+        $jobid = 'job-' . uniqid();
+        $userid = (int) $this->user->id;
+        $this->use_db_record_locks();
+        (new \block_dixeo_designer\service\submission\service())->save_submission($jobid, $userid, 'Prompt', null);
+        $sections = array_fill(
+            0,
+            \local_dixeo\service\designer_structure_finalize_validation_service::MAX_SECTIONS + 1,
+            ['title' => 'Section', 'modules' => []]
+        );
+        (new \block_dixeo_designer\service\structure\repository())->save_structure(
+            $jobid,
+            $userid,
+            '',
+            ['course_structure' => ['title' => 'Rivers', 'sections' => $sections]]
+        );
+
+        try {
+            $this->service_without_remote_work()->finalize_course($jobid, $userid, true, 'quick');
+            $this->fail('An oversized structure was finalized.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('designerstructurevalidate_failed', $e->errorcode);
+        }
+
+        $lock = \core\lock\lock_config::get_lock_factory('block_dixeo_designer')->get_lock('job_' . $jobid, 0);
+        $this->assertNotFalse($lock);
+        $lock->release();
+    }
+
+    /**
+     * Use database row locks, which refuse a second lock on the same key within one PHP process.
+     */
+    private function use_db_record_locks(): void {
+        global $CFG;
+
+        $CFG->lock_factory = '\\core\\lock\\db_record_lock_factory';
+    }
+
+    /**
+     * Designer service with real repositories whose remote, course and job collaborators must never be called.
+     *
+     * @return designer_service
+     */
+    private function service_without_remote_work(): designer_service {
+        $remote = $this->createMock(\block_dixeo_designer\service\remote\dixeo_remote_adapter::class);
+        $remote->expects($this->never())->method($this->anything());
+        $coursecreation = $this->createMock(designer_course_creation_service::class);
+        $coursecreation->expects($this->never())->method($this->anything());
+        $jobs = $this->createMock(\local_dixeo\service\job_service::class);
+        $jobs->expects($this->never())->method($this->anything());
+
+        return new designer_service(
+            new \block_dixeo_designer\service\submission\service(),
+            new \block_dixeo_designer\service\submission\file_service(),
+            new \block_dixeo_designer\service\structure\repository(),
+            $coursecreation,
+            $remote,
+            $jobs
+        );
+    }
 }

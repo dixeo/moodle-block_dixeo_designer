@@ -18,6 +18,7 @@ namespace block_dixeo_designer\service;
 
 use block_dixeo_designer\local\dixeo_capability;
 use block_dixeo_designer\workflow_constants;
+use local_dixeo\service\designer_structure_finalize_validation_service;
 use local_dixeo\service\image\generation_request;
 use local_dixeo\service\image\job_orchestrator;
 use local_dixeo\service\image\policy;
@@ -149,6 +150,17 @@ class designer_course_creation_service {
         // - or the unwrapped course_structure itself (what the designer stores).
         $data = $result['course_structure'] ?? $result;
         $sections = $data['sections'] ?? [];
+        $countissues = designer_structure_finalize_validation_service::count_limit_issues(
+            is_array($sections) ? array_values($sections) : []
+        );
+        if ($countissues !== []) {
+            throw new \moodle_exception(
+                'designerstructurevalidate_failed',
+                'local_dixeo',
+                '',
+                (object) ['details' => implode("\n\n", array_column($countissues, 'message'))]
+            );
+        }
         // Course and section names are plain text.
         $title = trim(clean_param((string) ($data['title'] ?? ''), PARAM_TEXT));
         if ($title === '') {

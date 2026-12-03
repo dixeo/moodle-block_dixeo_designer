@@ -76,6 +76,7 @@ $string['designer_error_description_too_long'] = 'La descripción del curso es d
 $string['designer_error_finalize_failed'] = 'Error al finalizar';
 $string['designer_error_generation_failed_inline'] = 'Error en la generación';
 $string['designer_error_image_instructions_too_long'] = 'Las instrucciones para la imagen son demasiado largas. Use como máximo {$a} caracteres.';
+$string['designer_error_job_in_progress'] = 'Este curso ya se está generando. Espere a que termine.';
 $string['designer_error_save_structure_failed'] = 'No se pudo guardar la estructura';
 $string['designer_error_status_check_failed'] = 'Error al comprobar el estado';
 $string['designer_error_structure_start_failed'] = 'No se pudo iniciar la generación de la estructura';

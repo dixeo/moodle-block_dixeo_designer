@@ -267,6 +267,44 @@ final class designer_course_creation_service_test extends advanced_testcase {
         );
     }
 
+    public function test_finalize_draft_course_refuses_too_many_modules_before_any_fill_job(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course(['fullname' => 'Draft']);
+        $this->mockmodulegen->expects($this->never())->method('submit_fill_job_for_course');
+        $this->mockjobservice->expects($this->never())->method('wait_for_job');
+
+        // Ten sections of 28 and one of 21: 301 modules, with no section over its own cap.
+        $module = ['type' => 'page', 'title' => 'Module', 'instructions' => 'Explain the goals in depth.'];
+        $sections = [];
+        foreach (array_merge(array_fill(0, 10, 28), [21]) as $count) {
+            $sections[] = ['title' => 'Section', 'modules' => array_fill(0, $count, $module)];
+        }
+
+        try {
+            (new designer_course_creation_service())->finalize_draft_course(
+                $course->id,
+                ['title' => 'Rivers', 'sections' => $sections],
+                2,
+                'djobtoomany'
+            );
+            $this->fail('An oversized structure was finalized.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('designerstructurevalidate_failed', $e->errorcode);
+            $this->assertStringContainsString(
+                get_string(
+                    'designerstructurevalidate_too_many_modules',
+                    'local_dixeo',
+                    \local_dixeo\service\designer_structure_finalize_validation_service::MAX_MODULES_TOTAL
+                ),
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame('Draft', $DB->get_field('course', 'fullname', ['id' => $course->id]));
+        $this->assertFalse(\cache::make('block_dixeo_designer', 'finalize_progress')->get('djobtoomany'));
+    }
+
     public function test_finalize_draft_course_folds_accents_into_the_shortname(): void {
         $course = $this->getDataGenerator()->create_course();
         $pending = operation_result::pending('module-op-1', 'processing', 10);

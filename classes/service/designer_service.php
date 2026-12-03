@@ -353,6 +353,27 @@ class designer_service {
             throw new \moodle_exception('invalidinput', 'block_dixeo_designer');
         }
 
+        $lock = $this->acquire_job_lock($jobid);
+        try {
+            return $this->submit_structure_generation_locked($jobid, $userid);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Submit the remote structure job while the per-job lock is held, from a fresh read of the submission.
+     *
+     * @param string $jobid
+     * @param int $userid
+     * @return object { remotejobid: string, courseid: int }
+     */
+    private function submit_structure_generation_locked(string $jobid, int $userid): object {
+        $submission = $this->submissions->get_submission($jobid);
+        if (!$submission || (int) $submission->userid !== $userid || empty($submission->courseid)) {
+            throw new \moodle_exception('invalidinput', 'block_dixeo_designer');
+        }
+
         // No-op regenerate fast-path:
         // If prepare_generation detected identical submission inputs, skip any remote
         // structure job submission and let get_structure_status return the saved structure.
@@ -483,6 +504,51 @@ class designer_service {
             return null;
         }
 
+        if (!$createcourse) {
+            return $this->finalize_course_run($submission, $jobid, $userid, false, $finalizemode);
+        }
+
+        // Taken before the progress reset, so a second request cannot reset a running finalize or clear its cancel flag.
+        $lock = $this->acquire_job_lock($jobid);
+        try {
+            return $this->finalize_course_run($submission, $jobid, $userid, true, $finalizemode);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Take the per-job lock for a paid start, or stop when another request holds it.
+     *
+     * @param string $jobid Designer job id.
+     * @return \core\lock\lock
+     * @throws \moodle_exception designer_error_job_in_progress
+     */
+    private function acquire_job_lock(string $jobid): \core\lock\lock {
+        $lock = \core\lock\lock_config::get_lock_factory('block_dixeo_designer')->get_lock('job_' . $jobid, 0);
+        if (!$lock) {
+            throw new \moodle_exception('designer_error_job_in_progress', 'block_dixeo_designer');
+        }
+        return $lock;
+    }
+
+    /**
+     * Body of {@see finalize_course()} after the owner check; holds the per-job lock when it creates the course.
+     *
+     * @param \stdClass $submission Submission owned by the acting user.
+     * @param string $jobid
+     * @param int $userid
+     * @param bool $createcourse
+     * @param string $finalizemode
+     * @return \stdClass|null
+     */
+    private function finalize_course_run(
+        \stdClass $submission,
+        string $jobid,
+        int $userid,
+        bool $createcourse,
+        string $finalizemode
+    ): ?\stdClass {
         if ($createcourse && $finalizemode !== '') {
             $cache = \cache::make('block_dixeo_designer', 'finalize_progress');
             $existing = $cache->get($jobid);

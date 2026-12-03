@@ -76,6 +76,7 @@ $string['designer_error_description_too_long'] = 'The course description is too 
 $string['designer_error_finalize_failed'] = 'Finalize failed';
 $string['designer_error_generation_failed_inline'] = 'Generation failed';
 $string['designer_error_image_instructions_too_long'] = 'The image instructions are too long. Use at most {$a} characters.';
+$string['designer_error_job_in_progress'] = 'This course is already being generated. Wait for it to finish.';
 $string['designer_error_save_structure_failed'] = 'Could not save structure';
 $string['designer_error_status_check_failed'] = 'Status check failed';
 $string['designer_error_structure_start_failed'] = 'Could not start structure generation';

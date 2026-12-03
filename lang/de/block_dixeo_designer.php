@@ -76,6 +76,7 @@ $string['designer_error_description_too_long'] = 'Die Kursbeschreibung ist zu la
 $string['designer_error_finalize_failed'] = 'Finalisierung fehlgeschlagen';
 $string['designer_error_generation_failed_inline'] = 'Generierung fehlgeschlagen';
 $string['designer_error_image_instructions_too_long'] = 'Die Bildanweisungen sind zu lang. Verwenden Sie höchstens {$a} Zeichen.';
+$string['designer_error_job_in_progress'] = 'Dieser Kurs wird bereits erstellt. Warten Sie, bis der Vorgang abgeschlossen ist.';
 $string['designer_error_save_structure_failed'] = 'Struktur konnte nicht gespeichert werden';
 $string['designer_error_status_check_failed'] = 'Statusabfrage fehlgeschlagen';
 $string['designer_error_structure_start_failed'] = 'Strukturgenerierung konnte nicht gestartet werden';
