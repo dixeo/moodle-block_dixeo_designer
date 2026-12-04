@@ -1608,7 +1608,7 @@ define([
                 self.prepareStructureMutationForRender();
                 self.renderStructure();
                 return null;
-            }).catch(Notification.exception);
+            }).catch(Connection.exception);
         },
 
         /**
@@ -1662,7 +1662,7 @@ define([
                         }
                     );
                 return null;
-            }).catch(Notification.exception);
+            }).catch(Connection.exception);
         },
 
         /**

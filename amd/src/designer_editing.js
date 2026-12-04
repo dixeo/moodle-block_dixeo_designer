@@ -11,10 +11,9 @@
  */
 define([
     'jquery',
-    'core/notification',
     'block_dixeo_designer/designer_text',
     'block_dixeo_designer/connection'
-], function($, Notification, TextUtil, Connection) {
+], function($, TextUtil, Connection) {
     'use strict';
 
     return {
@@ -227,7 +226,7 @@ define([
                         self.startEditing($target);
                     }
                     return null;
-                }).catch(Notification.exception);
+                }).catch(Connection.exception);
                 return;
             }
 

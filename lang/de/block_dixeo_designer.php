@@ -81,6 +81,7 @@ $string['designer_error_save_structure_failed'] = 'Struktur konnte nicht gespeic
 $string['designer_error_status_check_failed'] = 'Statusabfrage fehlgeschlagen';
 $string['designer_error_structure_start_failed'] = 'Strukturgenerierung konnte nicht gestartet werden';
 $string['designer_error_structure_too_large'] = 'Die Kursstruktur ist zu groß zum Speichern.';
+$string['designer_error_unexpected'] = 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut oder kontaktieren Sie Ihren Administrator.';
 $string['designer_error_upload_failed'] = 'Hochladen fehlgeschlagen';
 $string['designer_expand_all'] = 'Alle aufklappen';
 $string['designer_filesyncfailed'] = 'Die hochgeladenen Dateien konnten vor der Modulgenerierung nicht synchronisiert werden: {$a}';

@@ -81,6 +81,7 @@ $string['designer_error_save_structure_failed'] = 'Impossible d’enregistrer la
 $string['designer_error_status_check_failed'] = 'Échec de la vérification du statut';
 $string['designer_error_structure_start_failed'] = 'Impossible de lancer la génération de la structure';
 $string['designer_error_structure_too_large'] = 'La structure du cours est trop volumineuse pour être enregistrée.';
+$string['designer_error_unexpected'] = 'Une erreur s\'est produite. Veuillez réessayer ou contacter votre administrateur.';
 $string['designer_error_upload_failed'] = 'Échec du téléversement';
 $string['designer_expand_all'] = 'Tout développer';
 $string['designer_filesyncfailed'] = 'Les fichiers téléchargés n\'ont pas pu être synchronisés avant la génération du module : {$a}';

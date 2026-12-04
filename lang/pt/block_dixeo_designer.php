@@ -81,6 +81,7 @@ $string['designer_error_save_structure_failed'] = 'Não foi possível guardar a 
 $string['designer_error_status_check_failed'] = 'Falha na verificação do estado';
 $string['designer_error_structure_start_failed'] = 'Não foi possível iniciar a geração da estrutura';
 $string['designer_error_structure_too_large'] = 'A estrutura do curso é demasiado grande para ser guardada.';
+$string['designer_error_unexpected'] = 'Algo correu mal. Tente novamente ou contacte o administrador.';
 $string['designer_error_upload_failed'] = 'Envio falhou';
 $string['designer_expand_all'] = 'Expandir tudo';
 $string['designer_filesyncfailed'] = 'Os ficheiros carregados não puderam ser sincronizados antes da geração do módulo: {$a}';

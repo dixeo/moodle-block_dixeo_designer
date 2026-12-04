@@ -81,6 +81,7 @@ $string['designer_error_save_structure_failed'] = 'Impossibile salvare la strutt
 $string['designer_error_status_check_failed'] = 'Verifica dello stato non riuscita';
 $string['designer_error_structure_start_failed'] = 'Impossibile avviare la generazione della struttura';
 $string['designer_error_structure_too_large'] = 'La struttura del corso è troppo grande per essere salvata.';
+$string['designer_error_unexpected'] = 'Qualcosa è andato storto. Riprova o contatta l\'amministratore.';
 $string['designer_error_upload_failed'] = 'Caricamento non riuscito';
 $string['designer_expand_all'] = 'Espandi tutto';
 $string['designer_filesyncfailed'] = 'I file caricati non hanno potuto essere sincronizzati prima della generazione del modulo: {$a}';

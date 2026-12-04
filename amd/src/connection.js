@@ -29,6 +29,7 @@ define(['local_dixeo/network', 'core/prefetch'], function(Network, Prefetch) {
     return Network.forComponent({
         component: 'block_dixeo_designer',
         connectionKey: 'designer_error_connection',
+        unexpectedKey: 'designer_error_unexpected',
         keys: [
             'designer_error_connection_finalize',
             'designer_error_finalize_failed',

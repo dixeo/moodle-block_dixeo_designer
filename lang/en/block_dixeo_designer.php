@@ -81,6 +81,7 @@ $string['designer_error_save_structure_failed'] = 'Could not save structure';
 $string['designer_error_status_check_failed'] = 'Status check failed';
 $string['designer_error_structure_start_failed'] = 'Could not start structure generation';
 $string['designer_error_structure_too_large'] = 'The course structure is too large to save.';
+$string['designer_error_unexpected'] = 'Something went wrong. Please try again or contact your administrator.';
 $string['designer_error_upload_failed'] = 'Upload failed';
 $string['designer_expand_all'] = 'Expand all';
 $string['designer_filesyncfailed'] = 'Uploaded files could not be synchronized before module generation: {$a}';
