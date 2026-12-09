@@ -97,6 +97,12 @@ class designer_course_creation_service {
         ];
 
         $course = \create_course($coursedata);
+        // A generated course needs Dixeo and File Sync while it is generated, whatever the
+        // defaults for new courses say; finalisation applies those defaults.
+        (new \local_dixeo\service\course_dixeo_service())->start_generation(
+            \context_course::instance((int) $course->id),
+            $userid
+        );
         $this->drafts->add((int) $course->id);
         $this->enrol_user((int) $course->id, $userid);
 

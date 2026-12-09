@@ -679,17 +679,19 @@ class designer_service {
             $course->idnumber = '';
         }
 
-        // Generation keeps sync on so source files are indexed. The finished course then follows
-        // the new-course default: On stays on, Off pauses without deleting indexed files.
-        if ($this->filesyncservice !== null) {
-            try {
-                $this->filesyncservice->apply_new_course_default((int) $course->id, $userid);
-            } catch (\Throwable $e) {
-                debugging(
-                    'finalize_course: failed to apply the file sync default: ' . $e->getMessage(),
-                    DEBUG_DEVELOPER
-                );
-            }
+        // Generation keeps Dixeo and File Sync on so source files are indexed. The finished course
+        // then follows the new-course defaults: Off pauses sync without deleting indexed files, and
+        // a course that ends with Dixeo on gets its Dixeo blocks.
+        try {
+            (new \local_dixeo\service\course_dixeo_service())->finish_generation(
+                \context_course::instance((int) $course->id),
+                $userid
+            );
+        } catch (\Throwable $e) {
+            debugging(
+                'finalize_course: failed to apply the new-course defaults: ' . $e->getMessage(),
+                DEBUG_DEVELOPER
+            );
         }
 
         $this->submissions->attach_course($submission, (int) $course->id);
