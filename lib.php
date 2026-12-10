@@ -143,6 +143,12 @@ function block_dixeo_designer_dixeo_settings(): array {
             'default' => get_string('default_categoryname', 'block_dixeo_designer'),
             'levels' => ['dixeo'],
             'help' => 'categoryname_desc',
+            'sitecard' => 'designer',
+            'siteorder' => 10,
+            'sitegroup' => 'courses',
+            'siteicon' => 'course',
+            'title' => 'settings_categoryname',
+            'description' => 'settings_categoryname_desc',
         ]),
     ];
 
@@ -158,6 +164,12 @@ function block_dixeo_designer_dixeo_settings(): array {
         'help' => 'coursetemplate_desc',
         'readonly' => ['course'],
         'record' => true,
+        'sitecard' => 'designer',
+        'siteorder' => 11,
+        'sitegroup' => 'courses',
+        'siteicon' => 'course',
+        'title' => 'settings_coursetemplate',
+        'description' => 'settings_coursetemplate_desc',
     ]);
 
     $settings = array_merge($settings, block_dixeo_designer_certificate_settings());
@@ -171,6 +183,12 @@ function block_dixeo_designer_dixeo_settings(): array {
         'levels' => ['dixeo'],
         'sub' => 'selfenrol',
         'help' => 'self_enrol_configure_desc',
+        'sitecard' => 'designer',
+        'siteorder' => 40,
+        'siteicon' => 'enrol',
+        'sitecollapsed' => true,
+        'title' => 'settings_self_enrol_configure',
+        'description' => 'settings_self_enrol_configure_desc',
     ]);
     $settings[] = block_dixeo_designer_setting_row([
         'key' => 'self_enrol_generate_key',
@@ -181,6 +199,12 @@ function block_dixeo_designer_dixeo_settings(): array {
         'sub' => 'selfenrol',
         'help' => 'self_enrol_generate_key_desc',
         'requires' => 'self_enrol_configure',
+        'sitecard' => 'designer',
+        'siteorder' => 41,
+        'siteicon' => 'enrol',
+        'sitecollapsed' => true,
+        'title' => 'settings_self_enrol_generate_key',
+        'description' => 'settings_self_enrol_generate_key_desc',
     ]);
 
     return $settings;
@@ -255,6 +279,12 @@ function block_dixeo_designer_certificate_settings(): array {
             'levels' => ['dixeo'],
             'sub' => 'certificate',
             'help' => 'certificate_generation_description',
+            'sitecard' => 'designer',
+            'siteorder' => 20,
+            'siteicon' => 'certificate',
+            'sitecollapsed' => true,
+            'title' => 'settings_certificate_generation',
+            'description' => 'settings_certificate_generation_desc',
         ]),
         block_dixeo_designer_setting_row([
             'key' => 'certificate_template',
@@ -267,6 +297,12 @@ function block_dixeo_designer_certificate_settings(): array {
             'sub' => 'certificate',
             'help' => 'certificate_template_description',
             'requires' => 'certificate_generation',
+            'sitecard' => 'designer',
+            'siteorder' => 21,
+            'siteicon' => 'certificate',
+            'sitecollapsed' => true,
+            'title' => 'settings_certificate_template',
+            'description' => 'settings_certificate_template_desc',
         ]),
         block_dixeo_designer_setting_row([
             'key' => 'certificate_location',
@@ -282,6 +318,12 @@ function block_dixeo_designer_certificate_settings(): array {
             'sub' => 'certificate',
             'help' => 'certificate_location_description',
             'requires' => 'certificate_generation',
+            'sitecard' => 'designer',
+            'siteorder' => 22,
+            'siteicon' => 'certificate',
+            'sitecollapsed' => true,
+            'title' => 'settings_certificate_location',
+            'description' => 'settings_certificate_location_desc',
         ]),
     ];
 }
@@ -312,6 +354,12 @@ function block_dixeo_designer_lti_settings(): array {
             'levels' => ['dixeo'],
             'sub' => 'lti',
             'help' => 'lti_publication_enabled_desc',
+            'sitecard' => 'designer',
+            'siteorder' => 30,
+            'siteicon' => 'lti',
+            'sitecollapsed' => true,
+            'title' => 'settings_lti_publication_enabled',
+            'description' => 'settings_lti_publication_enabled_desc',
         ]),
         block_dixeo_designer_setting_row([
             'key' => 'lti_maxenrolled',
@@ -322,6 +370,12 @@ function block_dixeo_designer_lti_settings(): array {
             'sub' => 'lti',
             'help' => 'lti_maxenrolled_desc',
             'requires' => 'lti_publication_enabled',
+            'sitecard' => 'designer',
+            'siteorder' => 31,
+            'siteicon' => 'lti',
+            'sitecollapsed' => true,
+            'title' => 'settings_lti_maxenrolled',
+            'description' => 'settings_lti_maxenrolled_desc',
         ]),
         block_dixeo_designer_setting_row([
             'key' => 'lti_membersync',
@@ -332,6 +386,12 @@ function block_dixeo_designer_lti_settings(): array {
             'sub' => 'lti',
             'help' => 'lti_membersync_desc',
             'requires' => 'lti_publication_enabled',
+            'sitecard' => 'designer',
+            'siteorder' => 32,
+            'siteicon' => 'lti',
+            'sitecollapsed' => true,
+            'title' => 'settings_lti_membersync',
+            'description' => 'settings_lti_membersync_desc',
         ]),
         block_dixeo_designer_setting_row([
             'key' => 'lti_membersyncmode',
@@ -348,6 +408,12 @@ function block_dixeo_designer_lti_settings(): array {
             'sub' => 'lti',
             'help' => 'lti_membersyncmode_desc',
             'requires' => 'lti_membersync',
+            'sitecard' => 'designer',
+            'siteorder' => 33,
+            'siteicon' => 'lti',
+            'sitecollapsed' => true,
+            'title' => 'settings_lti_membersyncmode',
+            'description' => 'settings_lti_membersyncmode_desc',
         ]),
     ];
 }
