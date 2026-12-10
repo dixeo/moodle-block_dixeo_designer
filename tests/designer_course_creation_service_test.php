@@ -51,6 +51,7 @@ final class designer_course_creation_service_test extends advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->setAdminUser();
 
         $this->mockmodulegen = $this->createMock(module_generation_service::class);
@@ -914,7 +915,6 @@ final class designer_course_creation_service_test extends advanced_testcase {
      * Enable local_dixeo section image generation for this test.
      */
     private function enable_section_image_generation(): void {
-        set_config('image_generation_enabled', 1, 'local_dixeo');
         set_config('image_generation_section_mode', policy::MODE_GENERATE, 'local_dixeo');
     }
 

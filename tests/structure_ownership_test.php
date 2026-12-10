@@ -55,6 +55,7 @@ final class structure_ownership_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->owner = $this->getDataGenerator()->create_user();
         $this->other = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->get_plugin_generator('local_dixeo')->create_terms_acceptance(['userid' => $this->owner->id]);

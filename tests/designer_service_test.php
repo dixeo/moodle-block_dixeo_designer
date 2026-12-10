@@ -45,6 +45,7 @@ final class designer_service_test extends advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->user = $this->getDataGenerator()->create_user();
         $this->setUser($this->user);
     }
@@ -165,7 +166,6 @@ final class designer_service_test extends advanced_testcase {
         $draftcourse = $this->getDataGenerator()->create_course();
         $coursetarget = structure_target::course_overview((int) $draftcourse->id);
 
-        set_config('image_generation_enabled', 1, 'local_dixeo');
         set_config('image_generation_course_mode', policy::MODE_GENERATE, 'local_dixeo');
 
         job_repository::upsert($coursetarget, 'image-old', $userid);
@@ -235,7 +235,7 @@ final class designer_service_test extends advanced_testcase {
 
         $mocksubmissions->expects($this->once())
             ->method('attach_course')
-            ->with($this->identicalTo($submission), 77);
+            ->with($this->identicalTo($submission), (int) $draftcourse->id);
 
         $mocksubmissions->expects($this->once())
             ->method('delete_submission')
@@ -259,12 +259,9 @@ final class designer_service_test extends advanced_testcase {
         $mockcoursecreation->expects($this->once())
             ->method('finalize_draft_course')
             ->with((int) $draftcourse->id, $expectedresult, $userid, $jobid)
-            ->willReturn((object) ['id' => 77]);
+            ->willReturn($draftcourse);
 
         $mockfilesync = $this->createMock(\local_dixeo\service\file_sync_service::class);
-        $mockfilesync->expects($this->once())
-            ->method('apply_new_course_default')
-            ->with(77, $userid);
 
         $service = new designer_service(
             $mocksubmissions,
@@ -279,7 +276,10 @@ final class designer_service_test extends advanced_testcase {
         $course = $service->finalize_course($jobid, $userid, true);
 
         $this->assertNotNull($course);
-        $this->assertSame(77, (int) $course->id);
+        $this->assertSame((int) $draftcourse->id, (int) $course->id);
+        // The finished course follows the new-course default, which the test turned on.
+        $this->assertTrue(\local_dixeo\external\service_factory::get_settings_config()
+            ->enabled_for(\context_course::instance((int) $course->id)));
     }
 
     public function test_finalize_course_does_not_delete_submission_when_createcourse_false(): void {
@@ -364,7 +364,6 @@ final class designer_service_test extends advanced_testcase {
             ->willReturn((object) []);
 
         $mockfilesync = $this->createMock(\local_dixeo\service\file_sync_service::class);
-        $mockfilesync->expects($this->never())->method('apply_new_course_default');
 
         $service = new designer_service(
             $mocksubmissions,
@@ -384,6 +383,7 @@ final class designer_service_test extends advanced_testcase {
     public function test_finalize_course_self_heal_recreates_draft_and_runs_sync_preflight_before_fill(): void {
         $jobid = 'job-' . uniqid();
         $userid = $this->user->id;
+        $finalcourse = $this->getDataGenerator()->create_course();
         $submission = (object) [
             'id' => 999,
             'userid' => $userid,
@@ -408,7 +408,7 @@ final class designer_service_test extends advanced_testcase {
             ->with($this->identicalTo($submission), 555, 'remote-1');
         $mocksubmissions->expects($this->once())
             ->method('attach_course')
-            ->with($this->identicalTo($submission), 77);
+            ->with($this->identicalTo($submission), (int) $finalcourse->id);
         $mocksubmissions->expects($this->once())
             ->method('delete_submission')
             ->with($jobid, $userid)
@@ -444,7 +444,7 @@ final class designer_service_test extends advanced_testcase {
         $mockcoursecreation->expects($this->once())
             ->method('finalize_draft_course')
             ->with(555, $expectedresult, $userid, $jobid)
-            ->willReturn((object) ['id' => 77]);
+            ->willReturn($finalcourse);
 
         $mockremoteapi = $this->createMock(\block_dixeo_designer\service\remote\dixeo_remote_adapter::class);
         $mockremoteapi->expects($this->once())
@@ -452,9 +452,6 @@ final class designer_service_test extends advanced_testcase {
             ->with($jobid, [], 555);
 
         $mockfilesync = $this->createMock(\local_dixeo\service\file_sync_service::class);
-        $mockfilesync->expects($this->once())
-            ->method('apply_new_course_default')
-            ->with(77, $userid);
 
         $service = new designer_service(
             $mocksubmissions,
@@ -468,7 +465,7 @@ final class designer_service_test extends advanced_testcase {
 
         $course = $service->finalize_course($jobid, $userid, true);
         $this->assertNotNull($course);
-        $this->assertSame(77, (int) $course->id);
+        $this->assertSame((int) $finalcourse->id, (int) $course->id);
     }
 
     public function test_submit_structure_generation_appends_default_prompt_when_instructions_too_short(): void {
@@ -1373,7 +1370,6 @@ final class designer_service_test extends advanced_testcase {
         $actor = $this->user;
         $this->setAdminUser();
         $config = \local_dixeo\external\service_factory::get_settings_config();
-        $config->set('local_dixeo', 'image_generation_enabled', \context_system::instance(), '1');
         $config->set('local_dixeo', 'image_generation_course_mode', \context_system::instance(), policy::MODE_GENERATE);
         $this->setUser($actor);
 

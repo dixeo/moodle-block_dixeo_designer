@@ -47,6 +47,7 @@ final class input_limits_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $user = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->get_plugin_generator('local_dixeo')->create_terms_acceptance(['userid' => $user->id]);
         $roleid = $this->getDataGenerator()->create_role();

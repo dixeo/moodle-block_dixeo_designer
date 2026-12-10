@@ -34,6 +34,12 @@ namespace block_dixeo_designer;
  * @covers     \block_dixeo_designer::get_content
  */
 final class enabled_gate_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     /**
      * A designer on the site follows the Dixeo layer, not a course override.
      */

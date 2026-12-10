@@ -72,6 +72,7 @@ final class entry_point_gate_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->user = $this->getDataGenerator()->create_user();
         $roleid = $this->getDataGenerator()->create_role();
         $sysctx = \context_system::instance();
@@ -448,7 +449,6 @@ final class entry_point_gate_test extends \advanced_testcase {
      * @return void
      */
     private function enable_course_image_generation(): void {
-        $this->set_config_value('image_generation_enabled', \context_system::instance(), '1');
         $this->set_config_value('image_generation_course_mode', \context_system::instance(), 'generate');
     }
 
@@ -514,7 +514,6 @@ final class entry_point_gate_test extends \advanced_testcase {
             '',
             ['course_structure' => ['title' => 'Rivers', 'image' => $url, 'sections' => []]]
         );
-        $this->set_config_value('image_generation_enabled', \context_system::instance(), '1');
         $this->set_config_value('image_generation_course_mode', \context_system::instance(), $mode);
 
         $jobservice = $this->createMock(\local_dixeo\service\job_service::class);

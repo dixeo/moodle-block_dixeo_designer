@@ -52,6 +52,7 @@ final class generated_image_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->owner = $this->getDataGenerator()->create_user();
         $this->other = $this->getDataGenerator()->create_user();
         $this->getDataGenerator()->get_plugin_generator('local_dixeo')->create_terms_acceptance(['userid' => $this->owner->id]);
@@ -135,7 +136,6 @@ final class generated_image_test extends \advanced_testcase {
 
         $this->setAdminUser();
         $config = \local_dixeo\external\service_factory::get_settings_config();
-        $config->set('local_dixeo', 'image_generation_enabled', \context_system::instance(), '1');
         $config->set('local_dixeo', 'image_generation_course_mode', \context_system::instance(), 'generate_edit');
         $this->setUser($this->other);
 

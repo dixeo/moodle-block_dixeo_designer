@@ -57,6 +57,7 @@ final class designer_events_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->user = $this->getDataGenerator()->create_user();
         $this->setUser($this->user);
         $this->assign_create_capability($this->user);
@@ -276,7 +277,7 @@ final class designer_events_test extends \advanced_testcase {
 
         $mocksubmissions = $this->createMock(submission_service::class);
         $mocksubmissions->method('get_submission')->with($jobid)->willReturn($submission);
-        $mocksubmissions->expects($this->once())->method('attach_course')->with($submission, 77);
+        $mocksubmissions->expects($this->once())->method('attach_course')->with($submission, (int) $draftcourse->id);
         $mocksubmissions->expects($this->once())->method('delete_submission')->with($jobid, $userid)->willReturn(true);
 
         $mockstructures = $this->createMock(\block_dixeo_designer\service\structure\repository::class);
@@ -288,20 +289,20 @@ final class designer_events_test extends \advanced_testcase {
         $mockcoursecreation->expects($this->once())
             ->method('finalize_draft_course')
             ->with((int) $draftcourse->id, $expectedresult, $userid, $jobid)
-            ->willReturn((object) ['id' => 77, 'fullname' => 'Final course']);
+            ->willReturn((object) ['id' => (int) $draftcourse->id, 'fullname' => 'Final course']);
 
         $service = new designer_service($mocksubmissions, null, $mockstructures, $mockcoursecreation);
 
         $sink = $this->redirectEvents();
         $course = $service->finalize_course($jobid, $userid, true);
 
-        $this->assertSame(77, (int) $course->id);
+        $this->assertSame((int) $draftcourse->id, (int) $course->id);
         $events = array_values(array_filter(
             $sink->get_events(),
             static fn($event) => $event instanceof course_finalized
         ));
         $this->assertCount(1, $events);
-        $this->assertSame(77, (int) $events[0]->other['createdcourseid']);
+        $this->assertSame((int) $draftcourse->id, (int) $events[0]->other['createdcourseid']);
         $this->assert_minimal_submission_other($events[0]);
         $this->assertStringNotContainsString('Secret', $events[0]->get_description());
     }

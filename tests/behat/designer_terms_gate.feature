@@ -5,7 +5,8 @@ Feature: The course designer asks for the Dixeo Terms of Use
   I need to accept the current Dixeo Terms of Use before I use the course designer
 
   Background:
-    Given the following "users" exist:
+    Given Dixeo is on
+    And the following "users" exist:
       | username | firstname | lastname | email                |
       | designer | Dana      | Designer | designer@example.com |
     And the following "roles" exist:
